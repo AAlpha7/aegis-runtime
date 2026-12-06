@@ -10,8 +10,7 @@ the implemented paths and their limits.
 The first release focuses on one owner, Grok/Codex subscriptions, and a web
 console that can also be reached from a phone.
 
-**This repository is published for reference. It is not maintained as a
-product, and no fixes or roadmap are promised.**
+**Early preview — feedback and issues welcome.**
 [The acceptance checklist](docs/V1_ACCEPTANCE_CHECKLIST.md) separates
 implemented behavior, real verification and unfinished work.
 The [clean verification follow-up](docs/verification-2026-09-30-clean-install.md)
