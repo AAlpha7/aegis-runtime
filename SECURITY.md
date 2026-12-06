@@ -17,9 +17,9 @@ Include:
 - Potential impact assessment
 - Suggested fix (if any)
 
-**Response expectations.** This repository is published for reference and is
-not actively maintained. Reports are read on a best-effort basis; neither a
-reply nor a fix is promised. Review the code yourself before relying on it.
+**Response expectations.** Early preview — feedback and issues welcome.
+Reports are read on a best-effort basis; neither a reply nor a fix is promised.
+Review the code yourself before relying on it.
 
 ## Scope
 
