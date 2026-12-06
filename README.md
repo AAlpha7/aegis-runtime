@@ -342,4 +342,93 @@ round-trip succeeds. On the console port (`OAUTH_CALLBACK_PORT`, default
 
 ```bash
 # 1) mint a session (follow 303; cookie name is __Host-aegis_session)
-curl -sS -D- "http://127.0.0.1:8765/aut[+5094 bytes at .content[1].resource.text]
+curl -sS -D- "http://127.0.0.1:8765/auth/login/local?token=$AEGIS_LOCAL_LOGIN_TOKEN"
+# 2) CSRF
+curl -sS -H "Cookie: __Host-aegis_session=<token>" http://127.0.0.1:8765/api/session
+# 3) send / receive — expect HTTP 200 and assistant_response.visible_answer
+curl -sS -X POST http://127.0.0.1:8765/webapp/vnext/command \
+  -H "Content-Type: application/json" \
+  -H "Cookie: __Host-aegis_session=<token>" \
+  -H "x-aegis-csrf: <csrf_token>" \
+  --data '{"schema_version":1,"input":"Reply with exactly: aegis-chat-ok","mode":"text","intent_kind":"chat","client_context":"home"}'
+```
+
+A 503 `Assistant model is unavailable` is usually **configuration**, not a
+missing feature: unset `llm_provider` keeps the legacy `openai_compat` path.
+It means step 4 was skipped — run `aegis_runtime_core setup-auth status`,
+then `setup-auth --provider …` (or bind in Settings: Grok or Codex →
+**Use for chat**), or set a usable `OPENAI_API_KEY`. Do not treat a 503 as a
+passing setup.
+
+What the defaults mean:
+
+- **Console port.** The console (and the OAuth callback / WebApp API) listens on
+  `127.0.0.1:` `OAUTH_CALLBACK_PORT` (default `8765`) — `AEGIS_PUBLIC_URL` is
+  optional and only matters when the console must be reachable from outside
+  (Telegram Mini App, Google OAuth redirect URIs). Port **3000** (`AXUM_PORT`)
+  is the bearer-token **admin API**, not the console.
+- **Login.** When neither Google login (`GOOGLE_LOGIN_CLIENT_ID`) nor a
+  Telegram bot (`TELOXIDE_TOKEN`) is configured, a local login token
+  is generated at every start (valid until restart; it is not consumed on use). `AEGIS_LOCAL_LOGIN_TOKEN=<secret>` sets a fixed
+  token explicitly (and enables local login even when Google/Telegram are
+  configured); `AEGIS_LOCAL_LOGIN_TOKEN=off` disables it. Google login is
+  optional (`GOOGLE_LOGIN_*` in `.env.example`).
+- **Console bundle.** The binary resolves `webapp/dist` relative to the
+  current directory, then next to the executable, then the source tree
+  (`CARGO_MANIFEST_DIR`); `AEGIS_WEBAPP_DIR` overrides. A missing bundle logs a
+  `WARN` naming the path it tried — run from the checkout root or set the
+  variable.
+
+`.env.example` documents every variable the code reads.
+
+## Test
+
+```bash
+make test       # host-native packages: aegis-runtime-core + aegis-executor
+make check      # lint + host-native Rust tests + web console tests (needs node)
+```
+
+Clean-clone note: `compiled_skills/*.wasm` are gitignored, so the first
+`make test` builds every skill for `wasm32-wasip1` before the integration
+suites run (several minutes; the target must be installed). Bare
+`cargo build --release`, `cargo test` and `cargo clippy` at the workspace root
+work too (default members exclude the wasm-only skill crates), but do **not**
+use `cargo test --workspace` — skill crates cannot build for the host target.
+Narrower loops: [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md).
+
+## Documentation
+
+- **[Docs Index](docs/README.md)** — Entry point for the active design set and runbooks
+- **[Deployment Guide](docs/DEPLOYMENT.md)** — Step-by-step setup, configuration, production deployment, and troubleshooting (Chinese)
+- **[Design Specification](docs/DESIGN.md)** — Full architecture, data structures, security model, and test matrix (Chinese)
+- **[Testing Guide](docs/TESTING_GUIDE.md)** — Test layers, commands, and the LLM-boundary checklist
+- **[Skill Development](docs/SKILL_DEVELOPMENT.md)** — How to create new Wasm skill plugins (Chinese)
+- **[Changelog](CHANGELOG.md)** — What changed, newest first
+- **[Code of Conduct](CODE_OF_CONDUCT.md)** — Contributor Covenant 2.1 and where to report conduct issues
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for the vulnerability reporting policy and the
+exact unknown-tool handling policy.
+
+Aegis Runtime's security model:
+- **Zero-trust by default** — every action requires a signed IntentEnvelope
+- **Wasm hard isolation** — skills run in sandboxed instances, destroyed after each call
+- **Permission inversion** — LLM output is intercepted; calls must pass the permission gate, resolve in the dispatch table, and clear the cross-turn exfiltration guard
+- **Anti-replay** — 5-minute timestamp window on all signed requests
+- **Process execution is confined, not absent** — skills (Wasm) can never spawn
+  a process. The host does, in a small set of audited call sites (local
+  speech-to-text and audio transcoding, headless-browser page fetch, MCP stdio
+  clients, the external-executor bridge, the Codex app-server chat path, the
+  `journalctl` log viewer, the Codex CLI management endpoints, the owner-only
+  WebApp debug job runner, and the operator-run `setup-auth` CLI mode). None of
+  them execute LLM-generated shell. Operator-initiated shell work goes through
+  the separate **Aegis Executor** service, which runs under its own user and
+  accepts only (a) a whitelist of read-only diagnostic commands, bearer-token
+  gated, with shell metacharacters and protected paths rejected, or (b)
+  mutating commands carrying a valid Ed25519-signed envelope inside a
+  5-minute replay window
+
+## License
+
+MIT — see [LICENSE](LICENSE).
