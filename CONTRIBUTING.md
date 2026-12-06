@@ -1,6 +1,6 @@
 # Contributing to Aegis Runtime
 
-> This repository is published for reference and is not actively maintained.
+> Early preview — feedback and issues welcome.
 > Issues and pull requests may not get a response. Forks are welcome.
 
 ## How to Contribute
